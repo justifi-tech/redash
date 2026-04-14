@@ -351,6 +351,12 @@ class Redshift(PostgreSQL):
                     "title": "Query Group for Scheduled Queries",
                     "default": "default",
                 },
+                "schema": {
+                    "type": "string",
+                    "title": "Schema",
+                    "default": "",
+                    "info": "If set, the schema browser will only show tables from this schema.",
+                },
             },
             "order": [
                 "host",
@@ -359,6 +365,7 @@ class Redshift(PostgreSQL):
                 "password",
                 "dbname",
                 "sslmode",
+                "schema",
                 "adhoc_query_group",
                 "scheduled_query_group",
             ],
@@ -388,6 +395,8 @@ class Redshift(PostgreSQL):
         # https://docs.aws.amazon.com/redshift/latest/dg/r_HAS_SCHEMA_PRIVILEGE.html
         # https://docs.aws.amazon.com/redshift/latest/dg/r_SVV_EXTERNAL_SCHEMAS.html
         # https://docs.aws.amazon.com/redshift/latest/dg/r_HAS_TABLE_PRIVILEGE.html
+        schema_filter = self.configuration.get("schema", "").strip()
+
         query = """
         WITH tables AS (
             SELECT DISTINCT table_name,
@@ -407,8 +416,13 @@ class Redshift(PostgreSQL):
                 table_schema IN (SELECT schemaname FROM SVV_EXTERNAL_SCHEMAS) OR
                 HAS_TABLE_PRIVILEGE('"' || table_schema || '"."' || table_name || '"', 'SELECT')
             )
-        ORDER BY table_name, pos
         """
+
+        if schema_filter:
+            safe_schema_filter = schema_filter.replace("'", "''")
+            query += f" AND table_schema = '{safe_schema_filter}'"
+
+        query += "\n        ORDER BY table_name, pos"
 
         self._get_definitions(schema, query)
 
@@ -467,6 +481,12 @@ class RedshiftIAM(Redshift):
                     "title": "Query Group for Scheduled Queries",
                     "default": "default",
                 },
+                "schema": {
+                    "type": "string",
+                    "title": "Schema",
+                    "default": "",
+                    "info": "If set, the schema browser will only show tables from this schema.",
+                },
             },
             "order": [
                 "rolename",
@@ -479,6 +499,7 @@ class RedshiftIAM(Redshift):
                 "user",
                 "dbname",
                 "sslmode",
+                "schema",
                 "adhoc_query_group",
                 "scheduled_query_group",
             ],
